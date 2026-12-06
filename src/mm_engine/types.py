@@ -166,14 +166,30 @@ class MarketObservation:
 
 @dataclass(slots=True, frozen=True)
 class QuoteDecision:
-    """Two-sided quoting action emitted by a market-making agent."""
+    """Two-sided quoting action emitted by a market-making agent.
+
+    Supports both structured attribute access and 4-tuple unpacking:
+    `(bid_price, bid_size, ask_price, ask_size)`.
+    """
 
     bid_ticks: int | None
     bid_size: int
     ask_ticks: int | None
     ask_size: int
+    bid_price: float | None = None
+    ask_price: float | None = None
     circuit_breaker_active: bool = False
     vpin_estimate: float = 0.0
     ofi_signal: float = 0.0
     volatility_estimate: float = 0.0
     reservation_price: float = 0.0
+
+    def __iter__(self):
+        yield self.bid_price
+        yield self.bid_size
+        yield self.ask_price
+        yield self.ask_size
+
+    def as_tuple(self) -> tuple[float | None, int, float | None, int]:
+        """Return standard `(bid_price, bid_size, ask_price, ask_size)` tuple."""
+        return (self.bid_price, self.bid_size, self.ask_price, self.ask_size)

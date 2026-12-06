@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.mm_engine.agent import AdversarialMarketMaker, AgentConfig
+from src.mm_engine.agent import AdversarialMarketMaker, AgentConfig, NaiveFixedSpreadMM
 from src.mm_engine.arena import ArenaConfig, TournamentArena
 from src.mm_engine.flows import FlowConfig
 from src.mm_engine.types import MarketObservation, Regime
@@ -113,3 +113,94 @@ def test_flash_crash_regime_survival() -> None:
     res = arena.run_single(ag, cfg)
     assert res.metrics.max_abs_inventory_seen <= 40
     assert res.metrics.max_drawdown_pct < 3.5
+
+
+def test_decoupled_external_harness_interface() -> None:
+    """External harnesses can feed plain dict order-book states and unpack 4-tuples."""
+    ag = AdversarialMarketMaker(AgentConfig(max_inventory=40, base_quote_size=5))
+    ext_state = {
+        "tick": 0,
+        "total_ticks": 500,
+        "tick_size": 0.05,
+        "best_bid": 250.00,
+        "best_ask": 250.10,
+        "best_bid_size": 20,
+        "best_ask_size": 20,
+        "buy_volume": 8,
+        "sell_volume": 8,
+        "inventory": 0,
+        "cash": 100_000.0,
+    }
+    bid_px, bid_sz, ask_px, ask_sz = ag.on_tick(ext_state)
+    assert bid_px is not None and ask_px is not None
+    assert bid_px < ask_px
+    assert 0 < bid_sz <= 40 and 0 < ask_sz <= 40
+
+    q_tuple = ag.quote(
+        {
+            "tick": 1,
+            "tick_size": 0.05,
+            "best_bid": 250.05,
+            "best_ask": 250.15,
+            "buy_volume": 12,
+            "sell_volume": 4,
+            "inventory": 10,
+            "cash": 97_500.0,
+        }
+    )
+    assert len(q_tuple) == 4
+    assert q_tuple[0] < q_tuple[2]
+
+
+def test_winners_curse_survival_against_tight_rival_mm() -> None:
+    """Survive Winner's Curse when pitted against an aggressive 1-tick tight rival MM."""
+    arena = TournamentArena(ArenaConfig(record_history=False))
+    cfg = FlowConfig(
+        name="winners_curse",
+        seed=88,
+        total_ticks=1500,
+        regime_schedule=[
+            (0.0, "CALM"),
+            (0.25, "TOXIC_SWEEP"),
+            (0.55, "CALM"),
+            (0.75, "LATENCY_ARB"),
+        ],
+        sweep_burst_qty=12,
+        sniper_max_qty=14,
+    )
+    adv = AdversarialMarketMaker(AgentConfig(name="AdversarialMM", max_inventory=50))
+    tight_rival = NaiveFixedSpreadMM(
+        AgentConfig(name="Tight1TickRival", max_inventory=50, naive_half_spread_ticks=1)
+    )
+    res = arena.run_tournament([adv, tight_rival], cfg)
+    m_adv = res.by_name("AdversarialMM")
+    m_rival = res.by_name("Tight1TickRival")
+
+    assert m_adv.sharpe_ratio > m_rival.sharpe_ratio
+    assert m_adv.net_pnl > m_rival.net_pnl
+    assert m_adv.max_drawdown < m_rival.max_drawdown
+    assert m_adv.adverse_selection_loss_rate < m_rival.adverse_selection_loss_rate
+
+
+def test_online_scale_invariance_without_hardcoding() -> None:
+    """Agent adapts online to 10x price/tick scale and 10x venue volume without tuning."""
+    arena = TournamentArena(ArenaConfig(initial_cash=1_000_000.0, record_history=False))
+    cfg = FlowConfig(
+        name="scaled_10x",
+        seed=123,
+        total_ticks=1000,
+        initial_price=1000.0,
+        tick_size=0.10,
+        noise_arrival_rate=3.0,
+        noise_size_min=10,
+        noise_size_max=50,
+        sniper_max_qty=120,
+        sweep_burst_qty=100,
+        bg_lp_level_size=180,
+        regime_schedule=[(0.0, "CALM"), (0.30, "TOXIC_SWEEP"), (0.70, "CALM")],
+    )
+    adv = AdversarialMarketMaker(AgentConfig(name="Adversarial10x", max_inventory=500, base_quote_size=60))
+    naive = NaiveFixedSpreadMM(AgentConfig(name="Naive10x", max_inventory=500, base_quote_size=60))
+    res = arena.run_tournament([adv, naive], cfg)
+    assert res.by_name("Adversarial10x").sharpe_ratio > res.by_name("Naive10x").sharpe_ratio
+    assert res.by_name("Adversarial10x").max_abs_inventory_seen <= 500

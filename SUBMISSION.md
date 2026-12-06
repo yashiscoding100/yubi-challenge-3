@@ -1,48 +1,46 @@
 # Problem 3 – Adversarial Market-Making Agent | Yash Saxena | VIT Bhopal University | 23BCE10699 | https://github.com/yashiscoding100/yubi-challenge-3 | HEAD
 
 ## 1. Problem Definition
-Market makers earn the bid-ask spread by quoting two-sided liquidity, but face severe adverse selection when informed snipers, predatory directional sweepers, latency arbitrageurs, and flash crashes pick off stale quotes. We engineer a causal, deterministic, sub-millisecond market-making agent and a shared price-time Limit Order Book (LOB) tournament arena to defend spread capture and risk-adjusted PnL across hostile regimes.
+Market makers capture the bid-ask spread by quoting two-sided liquidity, but face severe adverse selection and the "winner's curse" when informed snipers, directional sweepers, latency arbitrageurs, and flash crashes sweep stale quotes while tight rivals compete on calm ticks. We engineer a decoupled, causal, sub-millisecond agent and shared price-time Limit Order Book (LOB) tournament arena to preserve risk-adjusted PnL across unseen regimes.
 
 ## 2. Solution Approach with Use Case
-`AdversarialMarketMaker` augments an Avellaneda-Stoikov core with online causal toxicity sensors inside `TournamentArena`, competing simultaneously against `NaiveFixedSpreadMM`, `InventorySkewMM`, and `UnfilteredAS_MM`.
-- **Use Case:** Automated liquidity provision on electronic credit, FX, or crypto order books where institutional toxic sweeps arrive alongside benign retail flow.
+`AdversarialMarketMaker` pairs a dimensionless Avellaneda-Stoikov core with online adaptive toxicity sensors inside `TournamentArena`, competing against `NaiveFixedSpreadMM`, `InventorySkewMM`, and `UnfilteredAS_MM`.
+- **Use Case:** Automated liquidity provision on electronic credit, FX, or equity/crypto books where institutional sweeps coexist with retail Poisson flow and tight rival market makers.
 
 ## 3. User Interface Design
-A headless CLI (`src/cli.py`) supports single-command execution (`python -m src.cli run-all`, `tournament`, `stress`, `bench`), printing ranked leaderboards (`NetPnL`, `Sharpe`, `Sortino`, `MaxDD`, `PnL/DD`, `Turn`, `Fill%`, `AS_Loss%`, `Max|q|`) and optional JSON export via `--json-out`.
+A headless CLI (`src/cli.py`) provides single-command execution (`python -m src.cli run-all`, `tournament`, `stress`, `bench`), printing ranked leaderboards (`NetPnL`, `Sharpe`, `Sortino`, `MaxDD`, `PnL/DD`, `Turn`, `Fill%`, `AS_Loss%`, `Max|q|`) and optional JSON export via `--json-out`.
 
 ## 4. System Architecture & Technical Approach
-- **LOB Engine (`src/mm_engine/lob.py`):** Unified `_BookSide` stores exact integer tick keys (`+p` bids, `-p` asks) and FIFO `deque` queues per level, providing $O(1)$ lazy cancellation, immediate empty-level eviction, `post_only`, `ioc`, maker/taker fee settlement, and self-match prevention (SMP).
-- **Avellaneda-Stoikov Core (`src/mm_engine/agent.py`):** Evaluates reservation price $r_t = s_t - q_t \gamma_{\text{eff}} \sigma_t^2 \tau_t$ and optimal spread $\delta_t^{\text{AS}} = \gamma_{\text{eff}}\sigma_t^2\tau_t + \frac{2}{\gamma_{\text{eff}}}\ln(1+\frac{\gamma_{\text{eff}}}{\kappa})$ via dual EWMA variance ($\lambda_f=0.72, \lambda_s=0.95$) and jump ratio $J_t = |\Delta s_t|/\sigma_{\text{slow},t-1}$.
-- **Causal Toxicity Defense:**
-  - **OFI:** Blends L1 quote-imbalance updates with signed trade volume into $\tilde{I}_t \in [-1,1]$, skewing $r_t$ away from informed pressure.
-  - **Streaming VPIN:** Rolling volume-bucket imbalance scales $\gamma_{\text{eff}}$, widens only the toxic side when $\text{VPIN} > 0.32$, fades size, and pulls toxic quotes during extreme storms ($\text{VPIN}>0.60$).
-  - **Markout Sensor:** Tracks 4-tick post-fill markouts on own trades to detect latency pick-offs.
-- **Flow Simulator (`src/mm_engine/flows.py`):** Markov and scheduled regimes (`CALM`, `TRENDING`, `TOXIC_SWEEP`, `LATENCY_ARB`, `FLASH_CRASH`) emit Poisson retail flow, directional sweeps, and IOC latent-value snipers.
+- **Decoupled Harness Interface (`src/mm_engine/agent.py`):** `on_tick(order_book_state)` and `quote(order_book_state) -> (bid_price, bid_size, ask_price, ask_size)` accept internal observations or external dicts (`coerce_observation`) with zero simulator dependencies.
+- **LOB Engine (`src/mm_engine/lob.py`):** Unified `_BookSide` maintains integer tick keys and FIFO `deque` queues, supporting $O(1)$ lazy cancellation, level eviction, `post_only`, `ioc`, fee/rebate settlement, and self-match prevention.
+- **Scale-Invariant Avellaneda-Stoikov Core:** Operates in dimensionless tick-lot space ($\sigma_{\text{ticks}}$, $q_{\text{lots}} = q / S_0$) with bounded reservation skew, dual EWMA variance ($\lambda_f=0.72, \lambda_s=0.95$), and jump ratio $J_t$.
+- **Adaptive Toxicity Defense:** Blends L1 OFI with signed volume into $\tilde{I}_t \in [-1,1]$, sizes VPIN volume buckets dynamically from live tick volume (`_AdaptiveOnlineVPIN`), widens only the toxic side above $\text{VPIN} = 0.32$, fades/pulls toxic quotes, and tracks 4-tick own-fill markouts.
+- **Flow Simulator (`src/mm_engine/flows.py`):** Markov/scheduled regimes (`CALM`, `TRENDING`, `TOXIC_SWEEP`, `LATENCY_ARB`, `FLASH_CRASH`) emit Poisson noise, passive retail, directional sweeps, and IOC snipers.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Automated `pytest` suites (`tests/test_invariants.py`) prove:
+`pytest` suites (`tests/test_invariants.py`, `tests/test_adversarial.py`) verify:
 1. **INV-1 Accounting Conservation:** `Cash + Inventory * Mid == Equity`, trade-ledger parity, zero double-fills, and closed-system conservation ($\Delta\text{Cash} + \text{Fees} = 0$, $\sum q = 0$).
-2. **INV-2 Valid Quotes:** Finite positive ticks with `bid_ticks < ask_ticks`, including 1-tick spreads and near-zero floors.
+2. **INV-2 Valid Quotes:** Finite positive ticks with `bid_ticks < ask_ticks`, including 1-tick spreads and low-price floors.
 3. **INV-3 Risk Bounds:** Pre-trade headroom clamping enforces $|q_t| \le Q_{\max}$ under 100% one-sided sweep storms; drawdown circuit breaker halts risk accumulation at `max_drawdown_pct`.
-4. **INV-4 Zero Lookahead:** Decisions for $t \le 90$ remain bit-for-bit identical under mutations at $t > 90$.
-5. **INV-5 Deterministic Replay:** Fixed seeds yield identical trades and rankings; per-tick agent submission order is deterministically shuffled to remove FIFO priority bias.
-6. **INV-6 Adversarial Outperformance:** Out-of-sample superiority over all baselines.
+4. **INV-4 Zero Lookahead:** Decisions for $t \le 90$ remain invariant to mutations at $t > 90$.
+5. **INV-5 Deterministic Replay:** Fixed seeds yield identical rankings; per-tick submission order is shuffled deterministically to eliminate FIFO bias.
+6. **INV-6 Outperformance & Scale Invariance:** Beats baselines and a 1-tick tight rival (`Winner's Curse`), and adapts to 10x price/volume scaling.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-Observed on Python 3.11.9 (`python -m src.cli run-all`, `Q_max=50`):
+Observed on Python 3.11.9 (`python -m src.cli run-all`, `Q_max=50`, `20/20` tests passing):
 - **Out-of-Sample Stress Suite (16 runs x 1,500 ticks):**
-  - `AdversarialMM`: NetPnL **+72.35**, Sharpe **11.85**, Sortino **20.21**, MaxDD **3.80**, PnL/DD **23.27**, AS Loss **40.38%**.
-  - `UnfilteredAS_MM`: NetPnL **-116.95**, Sharpe **-7.22**, MaxDD **129.40**, AS Loss **51.74%**.
-  - `NaiveFixedSpreadMM`: NetPnL **-543.74**, Sharpe **-8.17**, MaxDD **566.97**, AS Loss **57.88%**.
-  - `InventorySkewMM`: NetPnL **-463.21**, Sharpe **-9.92**, MaxDD **468.64**, AS Loss **56.58%**.
-- **Scenario Leaderboards:** Rank #1 in all 5 regimes—`calm_mean_reverting` (+73.57, Sharpe 14.19), `toxic_sweep_storm` (+91.83, Sharpe 17.24), `latency_arbitrage_arena` (+54.28, Sharpe 9.24), `flash_crash_shock` (+108.97, Sharpe 15.08), `mixed_adversarial_tournament` (+93.41, Sharpe 12.69).
-- **Latency & Throughput (10k ticks):** Agent `on_tick` **p50 = 13.00 us**, **p95 = 25.10 us**, **p99 = 45.10 us**, **65,397 ticks/s**; 4-agent tournament **2,892 ticks/s**; replay **PASS**.
+  - `AdversarialMM`: NetPnL **+70.08**, Sharpe **12.05**, Sortino **23.95**, MaxDD **2.98**, PnL/DD **23.99**, AS Loss **37.25%**.
+  - `UnfilteredAS_MM`: NetPnL **-63.19**, Sharpe **-5.04**, MaxDD **75.35**, AS Loss **50.46%**.
+  - `NaiveFixedSpreadMM`: NetPnL **-539.78**, Sharpe **-7.91**, MaxDD **565.35**, AS Loss **55.50%**.
+  - `InventorySkewMM`: NetPnL **-438.88**, Sharpe **-9.07**, MaxDD **446.76**, AS Loss **54.41%**.
+- **Scenario Leaderboards:** Rank #1 across all 5 regimes—`calm_mean_reverting` (+74.05, Sharpe 16.70), `toxic_sweep_storm` (+88.02, Sharpe 15.56), `latency_arbitrage_arena` (+45.53, Sharpe 8.32), `flash_crash_shock` (+90.39, Sharpe 15.52), `mixed_adversarial_tournament` (+91.41, Sharpe 13.57).
+- **Latency & Throughput (10k ticks):** Agent `on_tick` **p50 = 15.50 us**, **p95 = 21.60 us**, **p99 = 42.40 us**, **56,705 ticks/s**; 4-agent tournament **2,970 ticks/s**; replay **PASS**.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-- **Trade-Offs:** Pulling toxic quotes trades lower stress fill rate (30.05% vs 35.93% for `UnfilteredAS_MM`) for drastic drawdown reduction. Pure-Python scalar math achieves ~15 us/tick without compiled dependencies.
-- **10x Bottleneck & Remediation:** At 10x scale (multi-symbol books or 100k+ orders/tick), `bisect.insort` array shifts ($O(P)$) and Python loop dispatch cap tournament throughput (~2.9k ticks/s). Remediation: move the LOB matching core to Cython or Rust (`PyO3`) with a bitmask price tree while keeping the Python agent interface intact.
+- **Trade-Offs:** Pulling toxic quotes trades lower stress fill rate (20.87% vs 30.34% for `UnfilteredAS_MM`) for a 25x MaxDD reduction. Pure-Python scalar math achieves ~17 us/tick without compiled extensions.
+- **10x Bottleneck & Remediation:** At 10x scale (multi-symbol books or 100k+ orders/tick), `bisect.insort` shifts ($O(P)$) and Python tick dispatch limit tournament throughput (~3k ticks/s). Remediation: port the LOB matching core to Cython or Rust (`PyO3`) with a bitmask price tree while preserving the Python agent API.
 
 ## 8. AI Assistance Audit Log
-An LLM coding assistant helped scaffold test fixtures and check boundary cases. Two real defects were caught during testing:
-1. **Persistent Sniper Orders (`flows.py`):** Informed snipers initially submitted resting limit orders instead of IOC (`ioc=True`), leaving unfilled caps on the book as synthetic makers. Adding `ioc` expiration fixed flow fidelity.
-2. **Un-gated Calm Toxicity Penalty (`agent.py`):** Scaling `tox_spread_beta` on raw VPIN penalized calm spreads (Rank #4, Fill% 9.63%). Gating penalties on excess VPIN ($\text{VPIN} - 0.32$) restored Rank #1 calm PnL (+73.57) while preserving storm protection.
+An LLM coding assistant helped scaffold test fixtures and check edge cases. Stress testing caught two real flaws that were fixed:
+1. **Unbounded Quadratic $\sigma^2$ Skew & Scale Drift (`agent.py`):** Under empty-bid storms and 10x tick scaling (`$1000`, `tick=0.10`), un-normalized `q * gamma * sigma^2` exploded quadratically (`OverflowError` in variance stats and flash-crash loss). Reformulating AS in dimensionless tick-lot space with capped variance shocks and bounded skew eliminated divergence and cut stress MaxDD to 2.98.
+2. **Persistent Sniper Caps (`flows.py`):** Informed snipers initially submitted resting limit orders instead of IOC (`ioc=True`), acting as unintended makers; enforcing `ioc=True` fixed execution semantics.

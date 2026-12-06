@@ -7,6 +7,7 @@ from .agent import (
     InventorySkewMM,
     NaiveFixedSpreadMM,
     UnfilteredAvellanedaStoikovMM,
+    coerce_observation,
 )
 from .arena import ArenaConfig, SimulationResult, TournamentArena, TournamentResult
 from .benchmarks import BenchmarkReport, run_benchmarks
@@ -48,6 +49,7 @@ __all__ = [
     "TournamentResult",
     "Trade",
     "UnfilteredAvellanedaStoikovMM",
+    "coerce_observation",
     "compute_agent_metrics",
     "run_benchmarks",
 ]

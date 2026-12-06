@@ -34,11 +34,12 @@ A deterministic, low-latency market-making engine, price-time priority Limit Ord
 
 ## Core Quantitative Design
 
-- **Avellaneda-Stoikov Core (`src/mm_engine/agent.py`):** Computes dynamic reservation price $r_t = s_t - q_t \gamma_{\text{eff}} \sigma_t^2 \tau_t$ and optimal spread $\delta_t^{\text{AS}}$ scaled in tick-invariant units with rolling effective horizon $\tau_t$.
+- **Decoupled Harness Interface (`src/mm_engine/agent.py`):** `on_tick(order_book_state)` and `quote(order_book_state) -> (bid_price, bid_size, ask_price, ask_size)` accept either `MarketObservation` or generic dictionary/duck-typed order-book states with zero coupling to simulator internals.
+- **Scale-Invariant Avellaneda-Stoikov Core:** Operates in dimensionless tick-lot space ($\sigma_{\text{ticks}}$, $q_{\text{lots}} = q / S_0$) to compute bounded reservation price and optimal spread with rolling effective horizon $\tau_t$ across arbitrary price levels, tick sizes, and venue volumes.
 - **Causal Toxicity & Adverse-Selection Defense:**
   - **EWMA Volatility & Jump Detector:** Dual fast/slow EWMA variance monitors sudden structural shocks via $J_t = |\Delta s_t| / \sigma_{\text{slow}, t-1}$.
   - **Cont-Kukanov-Stoikov OFI + Signed Trade Flow:** Fuses L1 quote pressure and signed trade imbalance into a bounded directional toxicity signal $\tilde{I}_t \in [-1, 1]$.
-  - **Streaming Online VPIN:** Volume-bucket imbalance accumulator over a rolling window triggers spread widening, toxic-side size fading, and quote pulling only when toxicity exceeds calm baselines.
+  - **Adaptive Streaming VPIN (`_AdaptiveOnlineVPIN`):** Self-calibrates volume bucket sizing to live rolling venue volume, triggers asymmetric toxic-side spread widening and size fading above calm baselines, and pulls toxic quotes during severe storms.
   - **Realized Markout Sensor & Drawdown Circuit Breaker:** Tracks post-fill short-horizon markouts on the agent's own fills and activates risk-off inventory-unwinding mode if peak-to-trough drawdown breaches `max_drawdown_pct`.
 - **Deterministic Price-Time LOB (`src/mm_engine/lob.py`):** Exact integer tick price indexing (`_BookSide`), FIFO `deque` queues per level, O(1) lazy cancellation with immediate level eviction, `post_only`, `ioc`, maker rebates/taker fees, and self-match prevention (SMP).
 
