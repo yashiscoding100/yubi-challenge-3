@@ -1,4 +1,4 @@
-"""Mandatory invariant verification tests (INV-1 through INV-6)."""
+"""Core invariant verification tests (INV-1 through INV-6)."""
 
 from __future__ import annotations
 

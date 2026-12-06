@@ -47,7 +47,7 @@ A deterministic, low-latency market-making engine, price-time priority Limit Ord
 ```text
 yubi-challenge-3/
 ├── README.md                 # Architecture & single-command run guide
-├── SUBMISSION.md             # Concise <=800-word technical write-up
+├── SUBMISSION.md             # Technical write-up and benchmark summary
 ├── Dockerfile                # Reproducible Python 3.11.9 container
 ├── Makefile                  # `make test`, `make run`, `make bench`, `make stress`
 ├── pyproject.toml            # Package & pytest configuration
@@ -67,7 +67,7 @@ yubi-challenge-3/
 │       └── benchmarks.py     # Nanosecond latency & deterministic replay suite
 └── tests/
     ├── test_lob.py           # LOB matching, FIFO, cancel, IOC, post-only, SMP
-    ├── test_invariants.py    # Mandatory INV-1 through INV-6 verification
+    ├── test_invariants.py    # INV-1 through INV-6 invariant verification
     ├── test_adversarial.py   # Toxicity skew, size fade, circuit breaker, flash crash
     └── test_cli_bench.py     # CLI end-to-end & sub-millisecond p99 assertion
 ```

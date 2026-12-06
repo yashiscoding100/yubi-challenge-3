@@ -1,4 +1,4 @@
-# Problem 3 – Adversarial Market-Making Agent | Yash Saxena | VIT Bhopal University | 23BCE10699 | https://github.com/yashiscoding100/yubi-challenge-3 | HEAD (exact SHA provided in submission channel)
+# Problem 3 – Adversarial Market-Making Agent | Yash Saxena | VIT Bhopal University | 23BCE10699 | https://github.com/yashiscoding100/yubi-challenge-3 | HEAD
 
 ## 1. Problem Definition
 Market makers earn the bid-ask spread by quoting two-sided liquidity, but face severe adverse selection when informed snipers, predatory directional sweepers, latency arbitrageurs, and flash crashes pick off stale quotes. We engineer a causal, deterministic, sub-millisecond market-making agent and a shared price-time Limit Order Book (LOB) tournament arena to defend spread capture and risk-adjusted PnL across hostile regimes.
