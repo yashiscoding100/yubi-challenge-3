@@ -1,0 +1,106 @@
+{
+  "scenarios": [
+    {
+      "name": "calm_mean_reverting",
+      "seed": 11,
+      "total_ticks": 1500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "CALM",
+      "calm_sigma_ticks": 1.3,
+      "noise_arrival_rate": 3.5,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.5,
+      "sniper_max_qty": 10,
+      "sweep_burst_qty": 8,
+      "regime_schedule": [
+        [0.0, "CALM"]
+      ]
+    },
+    {
+      "name": "toxic_sweep_storm",
+      "seed": 23,
+      "total_ticks": 1500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "CALM",
+      "calm_sigma_ticks": 1.4,
+      "toxic_sigma_ticks": 3.5,
+      "noise_arrival_rate": 2.6,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.2,
+      "sniper_max_qty": 14,
+      "sweep_burst_qty": 12,
+      "regime_schedule": [
+        [0.0, "CALM"],
+        [0.15, "TOXIC_SWEEP"],
+        [0.45, "CALM"],
+        [0.58, "TOXIC_SWEEP"],
+        [0.85, "CALM"]
+      ]
+    },
+    {
+      "name": "latency_arbitrage_arena",
+      "seed": 37,
+      "total_ticks": 1500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "LATENCY_ARB",
+      "latency_arb_sigma_ticks": 2.8,
+      "noise_arrival_rate": 2.8,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.1,
+      "sniper_max_qty": 15,
+      "sweep_burst_qty": 10,
+      "regime_schedule": [
+        [0.0, "CALM"],
+        [0.15, "LATENCY_ARB"],
+        [0.55, "TOXIC_SWEEP"],
+        [0.80, "LATENCY_ARB"]
+      ]
+    },
+    {
+      "name": "flash_crash_shock",
+      "seed": 53,
+      "total_ticks": 1500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "CALM",
+      "flash_crash_sigma_ticks": 5.8,
+      "noise_arrival_rate": 3.0,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.2,
+      "sniper_max_qty": 14,
+      "sweep_burst_qty": 14,
+      "regime_schedule": [
+        [0.0, "CALM"],
+        [0.30, "FLASH_CRASH"],
+        [0.50, "TRENDING"],
+        [0.72, "CALM"]
+      ]
+    },
+    {
+      "name": "mixed_adversarial_tournament",
+      "seed": 79,
+      "total_ticks": 2500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "CALM",
+      "noise_arrival_rate": 3.2,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.3,
+      "sniper_max_qty": 12,
+      "sweep_burst_qty": 11
+    }
+  ]
+}

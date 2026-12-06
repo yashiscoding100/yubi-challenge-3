@@ -1,0 +1,40 @@
+{
+  "seeds": [101, 202, 303, 404, 505, 606, 707, 808],
+  "scenarios": [
+    {
+      "name": "oos_toxic_markov",
+      "total_ticks": 1500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "TOXIC_SWEEP",
+      "noise_arrival_rate": 2.8,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.2,
+      "sniper_max_qty": 14,
+      "sweep_burst_qty": 12
+    },
+    {
+      "name": "oos_flash_and_arb",
+      "total_ticks": 1500,
+      "initial_price": 100.0,
+      "tick_size": 0.01,
+      "maker_fee_bps": -0.5,
+      "taker_fee_bps": 2.0,
+      "initial_regime": "CALM",
+      "noise_arrival_rate": 2.9,
+      "sniper_enabled": true,
+      "sniper_edge_ticks": 1.2,
+      "sniper_max_qty": 14,
+      "sweep_burst_qty": 12,
+      "regime_schedule": [
+        [0.0, "CALM"],
+        [0.20, "LATENCY_ARB"],
+        [0.45, "TOXIC_SWEEP"],
+        [0.68, "FLASH_CRASH"],
+        [0.85, "CALM"]
+      ]
+    }
+  ]
+}
